@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Roader — Road Network Editor</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <aside id="sidebar">
+      <header>
+        <h1>Roader</h1>
+        <p class="sub">Road network editor</p>
+        <nav class="nav">
+          <a href="#/" id="nav-editor" class="nav-link">Editor</a>
+          <a href="#/settings" id="nav-settings" class="nav-link">Grid settings</a>
+          <a href="#/import-export" id="nav-io" class="nav-link">Import / Export</a>
+        </nav>
+      </header>
+
+      <section>
+        <h2>Tools</h2>
+        <div class="tools" id="tools">
+          <button data-tool="select" title="Select (1)"><span class="key">1</span>Select</button>
+          <button data-tool="bulldoze" title="Bulldoze (4)"><span class="key">4</span>Bulldoze</button>
+          <button data-tool="lake" title="Lake: click to outline an area, click the first point or press Enter to close (6)"><span class="key">6</span>Lake</button>
+          <button data-tool="waterway" title="Waterway: click to draw a river or canal, click the last point again or press Enter to finish (7)"><span class="key">7</span>Waterway</button>
+          <button data-tool="district" title="District: outline an area and give it a lot type; lots are laid out along its roads (D)"><span class="key">D</span>District</button>
+          <button data-tool="town" title="Town: outline a town's territory; each town gets a visible border and a name (W)"><span class="key">W</span>Town</button>
+          <button data-tool="lots" title="Lots: point at one side of a road and click to line it with lots of the selected type, junction to junction (K)"><span class="key">K</span>Lots</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Districts <span class="hint-inline">lot type</span></h2>
+        <div id="lot-types" class="road-types"></div>
+        <button id="btn-clear-districts" class="danger" title="Remove every district (undoable)">Clear all districts</button>
+        <div id="lot-count" class="hint-inline"></div>
+      </section>
+
+      <section>
+        <h2>Sites <span class="hint-inline">specialty buildings, placed with Lots (K)</span></h2>
+        <div id="site-types" class="road-types"></div>
+      </section>
+
+      <section>
+        <h2>Terrain <span class="hint-inline">for Brush and Bucket</span></h2>
+        <div class="tools" id="terrain-tools">
+          <button data-tool="brush" title="Brush: click or drag to paint the selected terrain onto grid cells (9)"><span class="key">9</span>Brush</button>
+          <button data-tool="bucket" title="Bucket: fill the connected area of matching cells with the selected terrain (0)"><span class="key">0</span>Bucket</button>
+        </div>
+        <div id="terrain-types" class="road-types"></div>
+      </section>
+
+      <section>
+        <h2>Road type <span class="hint-inline">T to cycle</span></h2>
+        <div class="tools" id="road-tools">
+          <button data-tool="straight" title="Straight road (2)"><span class="key">2</span>Straight</button>
+          <button data-tool="curve" title="Curved road (3)"><span class="key">3</span>Curve</button>
+          <button data-tool="culdesac" title="Cul-de-sac: a dead-end road with a turnaround, in the selected two-way road type (5)"><span class="key">5</span>Cul-de-sac</button>
+          <button data-tool="bridge" title="Bridge: a road raised over water or another road, with no junction along its span (8)"><span class="key">8</span>Bridge</button>
+        </div>
+        <div id="road-types" class="road-types"></div>
+      </section>
+
+      <section>
+        <h2>Grid</h2>
+        <label class="row">
+          <span>Grid size</span>
+          <span class="grid-size">
+            <input id="grid-size" type="number" min="1" max="64" step="1" value="8" />
+            <span class="unit">m</span>
+          </span>
+        </label>
+        <label class="row" title="Clear space between a road and its parallel road (edge to edge). Changing it moves existing parallel roads. Minimum 0.">
+          <span>Parallel gap</span>
+          <span class="grid-size">
+            <input id="gap-input" type="number" min="0" max="40" step="0.5" value="2" />
+            <span class="unit">m</span>
+          </span>
+        </label>
+        <label class="row" title="Width of new waterways (1–200 m)">
+          <span>Waterway width</span>
+          <span class="grid-size">
+            <input id="waterway-width" type="number" min="1" max="200" step="1" value="8" />
+            <span class="unit">m</span>
+          </span>
+        </label>
+        <label class="row toggle" title="Placing a one-way road or highway also places a parallel road running the opposite way"><input id="pair-toggle" type="checkbox" checked /> <span>Place parallel pair for one-ways</span></label>
+        <label class="row toggle" title="Placing a highway also places a 2-lane outer road along each side"><input id="outer-toggle" type="checkbox" /> <span>Add outer roads to highways</span></label>
+        <label class="row toggle"><input id="snap-toggle" type="checkbox" checked /> <span>Snap to grid <span class="key">G</span></span></label>
+        <label class="row toggle"><input id="grid-toggle" type="checkbox" checked /> <span>Show grid <span class="key">H</span></span></label>
+      </section>
+
+      <section id="selection" hidden>
+        <h2>Selected road</h2>
+        <dl id="selection-info"></dl>
+        <label class="row">
+          <span>Name</span>
+          <input id="selection-name" class="text-input" type="text" maxlength="120" placeholder="(unnamed)" />
+        </label>
+        <label class="row">
+          <span>Type</span>
+          <select id="selection-type"></select>
+        </label>
+        <label class="row toggle" id="whole-way-row" hidden>
+          <input id="whole-way" type="checkbox" checked /> <span id="whole-way-label">Edit whole OSM way</span>
+        </label>
+        <details id="osm-tags" hidden>
+          <summary>Original OSM tags</summary>
+          <dl id="osm-tags-list"></dl>
+        </details>
+        <div class="btn-row">
+          <button id="btn-parallel" title="Add a parallel road beside this one, using the Parallel gap">Add parallel road</button>
+          <button id="btn-reverse" title="Flip direction (F)">Flip direction</button>
+          <button id="btn-straighten">Straighten</button>
+          <button id="btn-delete" class="danger" title="Delete (Del)">Delete</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Network</h2>
+        <div class="btn-row">
+          <button id="btn-undo" title="Undo (Ctrl+Z)">Undo</button>
+          <button id="btn-redo" title="Redo (Ctrl+Y)">Redo</button>
+          <button id="btn-clear" class="danger">Clear</button>
+        </div>
+        <div id="stats" class="stats"></div>
+      </section>
+
+      <footer class="help">
+        <b>Mouse</b> left: place / select · right-click / Esc: stop chain · right or middle drag: pan · wheel: zoom
+      </footer>
+    </aside>
+
+    <main id="stage">
+      <canvas id="canvas"></canvas>
+      <div id="hint" class="hint"></div>
+      <div id="toast" class="toast"></div>
+    </main>
+
+    <div id="settings-page" class="settings-page" hidden>
+      <div class="settings-inner">
+        <div class="settings-head">
+          <h1>Grid settings</h1>
+          <a href="#/" class="nav-link">&larr; Back to editor</a>
+        </div>
+        <p class="sub">Changes apply to the map straight away and are saved in this browser.</p>
+
+        <section class="settings-card">
+          <h2>Grid</h2>
+        <label class="row" title="Spacing of the snap grid and terrain cells">
+          <span>Grid size</span>
+          <span class="grid-size"><input id="s-grid-size" type="number" min="1" max="64" step="1" /><span class="unit">m</span></span>
+        </label>
+        <label class="row" title="Clear space between a road and its parallel road (edge to edge). Changing it moves existing parallel roads.">
+          <span>Parallel gap</span>
+          <span class="grid-size"><input id="s-gap" type="number" min="0" max="40" step="0.5" /><span class="unit">m</span></span>
+        </label>
+        <label class="row" title="Width of new waterways (1–200 m)">
+          <span>Waterway width</span>
+          <span class="grid-size"><input id="s-waterway" type="number" min="1" max="200" step="1" /><span class="unit">m</span></span>
+        </label>
+        <label class="row toggle"><input id="s-snap" type="checkbox" /> <span>Snap to grid</span></label>
+        <label class="row toggle"><input id="s-grid" type="checkbox" /> <span>Show grid</span></label>
+        <label class="row toggle" title="Placing a one-way road or highway also places a parallel road running the opposite way"><input id="s-pair" type="checkbox" /> <span>Place parallel pair for one-ways</span></label>
+        <label class="row toggle" title="Placing a highway also places a 2-lane outer road along each side"><input id="s-outer" type="checkbox" /> <span>Add outer roads to highways</span></label>
+        </section>
+
+        <section class="settings-card">
+          <h2>Map layers</h2>
+        <label class="row toggle"><input id="s-towns" type="checkbox" /> <span>Show towns</span></label>
+        <label class="row toggle"><input id="s-districts" type="checkbox" /> <span>Show districts</span></label>
+        <label class="row toggle"><input id="s-lots" type="checkbox" /> <span>Show lot outlines</span></label>
+        </section>
+
+        <section class="settings-card">
+          <h2>Lot size <span class="hint-inline">frontage along the road × depth back from it</span></h2>
+          <div id="s-lot-rows" class="size-table"></div>
+          <p class="note">Applies to lots laid out in districts. Lot strips already placed with the Lots tool keep the depth they were placed with.</p>
+        </section>
+
+        <section class="settings-card">
+          <h2>Sites <span class="hint-inline">specialty buildings</span></h2>
+          <div id="s-site-rows" class="size-table"></div>
+          <form id="s-site-add" class="site-add" autocomplete="off">
+            <input id="s-site-name" type="text" maxlength="60" placeholder="New site name" aria-label="New site name" />
+            <span class="grid-size"><input id="s-site-frontage" type="number" min="1" max="400" step="1" value="40" aria-label="New site frontage" /><span class="unit">×</span><input id="s-site-depth" type="number" min="1" max="400" step="1" value="40" aria-label="New site depth" /><span class="unit">m</span></span>
+            <button type="submit">Add site</button>
+          </form>
+          <div id="s-message" class="note" role="status"></div>
+          <button id="s-reset-lots" type="button">Reset lot and site sizes to defaults</button>
+        </section>
+      </div>
+    </div>
+
+    <div id="io-page" class="settings-page" hidden>
+      <div class="settings-inner">
+        <div class="settings-head">
+          <h1>Import / Export</h1>
+          <a href="#/" class="nav-link">&larr; Back to editor</a>
+        </div>
+        <p class="sub">Bring maps in from OpenStreetMap, and save, open, merge or export your plan.</p>
+
+        <section class="settings-card">
+          <h2>OpenStreetMap</h2>
+          <div class="btn-row">
+            <button id="btn-osm-import" title="Import roads from an OSM XML or Overpass JSON file (any extension, e.g. a downloaded map)">Import OSM…</button>
+            <button id="btn-osm-sample" title="Load the bundled sample town">Load sample</button>
+          </div>
+          <div class="btn-row" id="osm-actions" hidden>
+            <button id="btn-osm-export" title="Download the edited roads as .osm, with JOSM create/modify/delete actions">Export .osm</button>
+            <button id="btn-osm-reset" class="danger" title="Discard every edit and go back to the imported data (undoable)">Reset to OSM</button>
+          </div>
+          <div id="osm-status" class="stats"></div>
+          <input id="osm-file-input" type="file" hidden />
+        </section>
+
+        <section class="settings-card">
+          <h2>Plan file</h2>
+          <label class="row">
+            <span>Name</span>
+            <input id="plan-name" type="text" value="Untitled plan" maxlength="80" />
+          </label>
+          <div class="btn-row">
+            <button id="btn-save" title="Download the plan as a .roader.json file (Ctrl+S)">Save</button>
+            <button id="btn-open" title="Open a saved .roader.json plan (Ctrl+O)">Open…</button>
+            <button id="btn-merge" title="Merge another copy of this map into the current one: their changes are added, yours are kept. Where both changed the same road, this map's version wins and the conflict is listed.">Merge…</button>
+            <button id="btn-export-png" title="Export the whole plan as a PNG image (Ctrl+E)">Export PNG</button>
+          </div>
+          <label class="row toggle" title="Export: draw the town territories"><input type="checkbox" id="export-towns" checked /> <span>Export: towns</span></label>
+          <label class="row toggle" title="Export: draw the district areas (independent of lots)"><input type="checkbox" id="export-districts" checked /> <span>Export: districts</span></label>
+          <label class="row toggle" title="Export: draw the lots along roads (independent of districts)"><input type="checkbox" id="export-lots" checked /> <span>Export: lots</span></label>
+          <input id="file-input" type="file" accept=".json,application/json" hidden />
+          <input id="merge-input" type="file" accept=".json,application/json" hidden />
+          <details id="merge-report" hidden>
+            <summary id="merge-summary"></summary>
+            <p class="merge-rule">Roads changed in both copies keep this map's version.</p>
+            <ul id="merge-conflicts"></ul>
+          </details>
+        </section>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic sample for Roader: a made-up town, not real OpenStreetMap data. -->
+<osm version="0.6" generator="Roader sample">
+  <bounds minlat="47.6060" minlon="-122.3430" maxlat="47.6125" maxlon="-122.3355"/>
+
+  <!-- Main Street (west to east) -->
+  <node id="1" version="1" lat="47.6100" lon="-122.3420"/>
+  <node id="2" version="1" lat="47.6100" lon="-122.3410"/>
+  <node id="3" version="1" lat="47.6100" lon="-122.3400"/>
+  <node id="4" version="1" lat="47.6100" lon="-122.3390"/>
+  <node id="5" version="1" lat="47.6100" lon="-122.3380"/>
+
+  <!-- Oak Avenue / Elm Street / Pine Street -->
+  <node id="10" version="1" lat="47.6115" lon="-122.3410"/>
+  <node id="11" version="1" lat="47.6085" lon="-122.3410"/>
+  <node id="12" version="1" lat="47.6115" lon="-122.3390"/>
+  <node id="13" version="1" lat="47.6085" lon="-122.3390"/>
+  <node id="14" version="1" lat="47.6115" lon="-122.3400">
+    <tag k="highway" v="crossing"/>
+  </node>
+
+  <!-- Lake Road bends away to the south-east -->
+  <node id="15" version="1" lat="47.6095" lon="-122.3372"/>
+  <node id="16" version="1" lat="47.6088" lon="-122.3367"/>
+  <node id="17" version="1" lat="47.6080" lon="-122.3365"/>
+
+  <!-- Service road, footpath -->
+  <node id="18" version="1" lat="47.6091" lon="-122.3400"/>
+  <node id="19" version="1" lat="47.6078" lon="-122.3418"/>
+
+  <!-- Harbor Expressway -->
+  <node id="20" version="1" lat="47.6068" lon="-122.3425"/>
+  <node id="21" version="1" lat="47.6068" lon="-122.3400"/>
+  <node id="22" version="1" lat="47.6068" lon="-122.3375"/>
+
+  <way id="100" version="3">
+    <nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="5"/>
+    <tag k="highway" v="primary"/>
+    <tag k="name" v="Main Street"/>
+    <tag k="lanes" v="4"/>
+    <tag k="maxspeed" v="50"/>
+  </way>
+  <way id="101" version="2">
+    <nd ref="10"/><nd ref="2"/><nd ref="11"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Oak Avenue"/>
+  </way>
+  <way id="102" version="1">
+    <nd ref="12"/><nd ref="4"/><nd ref="13"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Elm Street"/>
+    <tag k="oneway" v="yes"/>
+  </way>
+  <way id="103" version="1">
+    <nd ref="10"/><nd ref="14"/><nd ref="12"/>
+    <tag k="highway" v="residential"/>
+    <tag k="name" v="Pine Street"/>
+    <tag k="oneway" v="-1"/>
+  </way>
+  <way id="104" version="1">
+    <nd ref="5"/><nd ref="15"/><nd ref="16"/><nd ref="17"/>
+    <tag k="highway" v="tertiary"/>
+    <tag k="name" v="Lake Road"/>
+  </way>
+  <way id="105" version="1">
+    <nd ref="3"/><nd ref="18"/>
+    <tag k="highway" v="service"/>
+  </way>
+  <way id="106" version="1">
+    <nd ref="11"/><nd ref="19"/>
+    <tag k="highway" v="footway"/>
+  </way>
+  <way id="107" version="1">
+    <nd ref="20"/><nd ref="21"/><nd ref="22"/>
+    <tag k="highway" v="motorway"/>
+    <tag k="name" v="Harbor Expressway"/>
+    <tag k="lanes" v="3"/>
+    <tag k="ref" v="X 1"/>
+  </way>
+  <way id="108" version="1">
+    <nd ref="1"/><nd ref="2"/><nd ref="10"/><nd ref="1"/>
+    <tag k="building" v="yes"/>
+  </way>
+  <relation id="900" version="1">
+    <member type="way" ref="100" role=""/>
+    <tag k="type" v="route"/>
+  </relation>
+</osm>
