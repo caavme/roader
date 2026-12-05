@@ -4,7 +4,7 @@ import { RoadNetwork } from './model/network';
 import { planToSvg } from './render/svgExport';
 import { ERASE_TERRAIN_ID, TERRAIN_TYPES } from './model/terrain';
 import { LOT_TYPES, LotType, SITE_TYPES, isZoneId, lotTypesVersion } from './model/districts';
-import { MAX_LOT_DIM, MIN_LOT_DIM, applyLotConfig, getLotConfig, resetLotConfig } from './model/lotConfig';
+import { LotConfig, MAX_LOT_DIM, MIN_LOT_DIM, applyLotConfig, emptyLotConfig, getLotConfig } from './model/lotConfig';
 import { PlanFileError, networkBounds, parsePlan, looksBlank, planFileName, pngExportSize, serializePlan } from './model/planFile';
 import { MergeReport, describeMerge } from './model/merge';
 import { OsmError, hasChanges, isOsmBaseline } from './model/osm';
@@ -15,6 +15,8 @@ import { Renderer } from './render/renderer';
 const STORAGE_KEY = 'roader.network.v1';
 const SETTINGS_KEY = 'roader.settings.v1';
 const OSM_KEY = 'roader.osm.v1';
+// The app ships with no specialty sites: they are added on the Grid settings page.
+const NO_SITES: LotConfig = { ...emptyLotConfig(), removedSites: SITE_TYPES.map((t) => t.id) };
 const LOTS_KEY = 'roader.lots.v1';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
@@ -30,18 +32,24 @@ const planNameInput = document.querySelector('#plan-name') as HTMLInputElement;
 // ----- persistence ------------------------------------------------------------------------
 
 function loadSaved(): void {
+  // Lot and site config first: saved districts may use custom sites. A first visit (nothing saved,
+  // or no storage at all) starts with no sites; a saved map keeps the sites it uses.
   try {
-    // Lot and site sizes first: saved districts may use custom sites.
-    applyLotConfig(JSON.parse(localStorage.getItem(LOTS_KEY) ?? 'null'));
+    const savedLots = localStorage.getItem(LOTS_KEY);
+    applyLotConfig(savedLots ? JSON.parse(savedLots) : localStorage.getItem(STORAGE_KEY) ? null : NO_SITES);
+  } catch {
+    applyLotConfig(NO_SITES);
+  }
+  try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const rawOsm = localStorage.getItem(OSM_KEY);
     const osm = rawOsm ? JSON.parse(rawOsm) : undefined;
     if (raw) editor.load(JSON.parse(raw), isOsmBaseline(osm) ? osm : undefined);
     const settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-    if (typeof settings.gridSize === 'number') editor.gridSize = settings.gridSize;
     if (typeof settings.pairGap === 'number' && settings.pairGap >= editor.rules.minParallelGap) editor.rules.parallelGap = settings.pairGap;
     if (typeof settings.pairOneWays === 'boolean') editor.pairOneWays = settings.pairOneWays;
     if (typeof settings.outerRoads === 'boolean') editor.outerRoads = settings.outerRoads;
+    if (typeof settings.gridSize === 'number') editor.gridSize = settings.gridSize;
     if (typeof settings.waterwayWidth === 'number') editor.setWaterwayWidth(settings.waterwayWidth);
     if (typeof settings.snapEnabled === 'boolean') editor.snapEnabled = settings.snapEnabled;
     if (typeof settings.showGrid === 'boolean') editor.showGrid = settings.showGrid;
@@ -149,6 +157,12 @@ function buildLotPalettes(): void {
   $<HTMLDivElement>('#site-types').replaceChildren();
   for (const t of LOT_TYPES) lotTypeButton(t, $<HTMLDivElement>('#lot-types'));
   for (const t of SITE_TYPES) lotTypeButton(t, $<HTMLDivElement>('#site-types'));
+  if (!SITE_TYPES.length) {
+    const none = document.createElement('div');
+    none.className = 'hint-inline';
+    none.textContent = 'No sites. Add some on the Grid settings page.';
+    $<HTMLDivElement>('#site-types').append(none);
+  }
 }
 buildLotPalettes();
 
@@ -185,43 +199,6 @@ function drawTerrainSwatch(c: HTMLCanvasElement, terrainId: string): void {
   cam.zoom = 3.5;
   r.render({ network: net, camera: cam, gridSize: 4, showGrid: terrainId === ERASE_TERRAIN_ID });
 }
-
-const gridSizeInput = $<HTMLInputElement>('#grid-size');
-const gapInput = $<HTMLInputElement>('#gap-input');
-gapInput.addEventListener('input', () => {
-  if (gapInput.value === '') return;
-  // Invalid values (below the minimum, or too big to fit) are refused with a message.
-  gapInput.classList.toggle('invalid', !editor.setParallelGap(Number(gapInput.value)));
-});
-gapInput.addEventListener('change', () => {
-  gapInput.value = String(editor.rules.parallelGap);
-  gapInput.classList.remove('invalid');
-});
-const waterwayWidthInput = $<HTMLInputElement>('#waterway-width');
-waterwayWidthInput.addEventListener('input', () => {
-  waterwayWidthInput.classList.toggle('invalid', !editor.setWaterwayWidth(Number(waterwayWidthInput.value)));
-  scheduleSave();
-});
-waterwayWidthInput.addEventListener('change', () => {
-  waterwayWidthInput.value = String(editor.waterwayWidth);
-  waterwayWidthInput.classList.remove('invalid');
-});
-const pairToggle = $<HTMLInputElement>('#pair-toggle');
-pairToggle.addEventListener('change', () => editor.setPairOneWays(pairToggle.checked));
-const outerToggle = $<HTMLInputElement>('#outer-toggle');
-outerToggle.addEventListener('change', () => editor.setOuterRoads(outerToggle.checked));
-const snapToggle = $<HTMLInputElement>('#snap-toggle');
-const gridToggle = $<HTMLInputElement>('#grid-toggle');
-gridSizeInput.addEventListener('change', () => {
-  const v = Number(gridSizeInput.value);
-  if (v > 0) editor.setGridSize(v);
-  else gridSizeInput.value = String(editor.gridSize);
-});
-snapToggle.addEventListener('change', () => editor.setSnapEnabled(snapToggle.checked));
-gridToggle.addEventListener('change', () => {
-  editor.showGrid = gridToggle.checked;
-  update();
-});
 
 const selSection = $<HTMLElement>('#selection');
 const selInfo = $<HTMLElement>('#selection-info');
@@ -260,13 +237,6 @@ function updateSidebar(): void {
   for (const [id, b] of lotButtons) b.classList.toggle('active', id === editor.zoneId);
   const nLots = editor.network.districts.size && editor.showLots ? editor.lots.length : 0;
   $<HTMLElement>('#lot-count').textContent = editor.network.districts.size ? `${editor.network.districts.size} district${editor.network.districts.size === 1 ? '' : 's'}${editor.showLots ? ` · ${nLots} lot${nLots === 1 ? '' : 's'}` : ''}` : '';
-  if (document.activeElement !== gridSizeInput) gridSizeInput.value = String(editor.gridSize);
-  if (document.activeElement !== gapInput) gapInput.value = String(editor.rules.parallelGap);
-  pairToggle.checked = editor.pairOneWays;
-  outerToggle.checked = editor.outerRoads;
-  if (document.activeElement !== waterwayWidthInput) waterwayWidthInput.value = String(editor.waterwayWidth);
-  snapToggle.checked = editor.snapEnabled;
-  gridToggle.checked = editor.showGrid;
 
   const info = editor.selectedInfo();
   selSection.hidden = !info;
@@ -684,20 +654,21 @@ Object.assign(window, { editor, camera, savePlan, exportPng, fitView });
 
 // Collapsible sidebar sections: click (or Enter/Space on) a heading to fold its section; state persists.
 {
-  const KEY = 'roader.collapsed.v1';
+  // Stores the sections the user has opened; everything else starts collapsed.
+  const KEY = 'roader.expanded.v1';
   let saved: string[] = [];
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '[]'); } catch { /* ignore */ }
   const sections = [...document.querySelectorAll<HTMLElement>('aside section')].filter((s) => s.querySelector(':scope > h2'));
   const keyOf = (s: HTMLElement) => s.querySelector(':scope > h2')!.firstChild!.textContent!.trim();
   const persist = () => {
-    try { localStorage.setItem(KEY, JSON.stringify(sections.filter((s) => s.classList.contains('collapsed')).map(keyOf))); } catch { /* storage unavailable */ }
+    try { localStorage.setItem(KEY, JSON.stringify(sections.filter((s) => !s.classList.contains('collapsed')).map(keyOf))); } catch { /* storage unavailable */ }
   };
   for (const s of sections) {
     const h = s.querySelector<HTMLElement>(':scope > h2')!;
     h.tabIndex = 0;
     h.setAttribute('role', 'button');
     const sync = () => h.setAttribute('aria-expanded', String(!s.classList.contains('collapsed')));
-    s.classList.toggle('collapsed', saved.includes(keyOf(s)));
+    s.classList.toggle('collapsed', !saved.includes(keyOf(s)));
     sync();
     const toggle = () => { s.classList.toggle('collapsed'); sync(); persist(); };
     h.addEventListener('click', toggle);
@@ -820,7 +791,7 @@ function syncLotRows(force = false): void {
     if (!SITE_TYPES.length) {
       const none = document.createElement('div');
       none.className = 'note';
-      none.textContent = 'No sites. Add one below, or reset to restore the defaults.';
+      none.textContent = 'No sites yet. Add one below.';
       sSiteRows.append(none);
     }
   }
@@ -848,10 +819,16 @@ $<HTMLFormElement>('#s-site-add').addEventListener('submit', (e) => {
   name.value = '';
 });
 $('#s-reset-lots').addEventListener('click', () => {
-  if (!confirm('Reset every lot and site size to its default? Custom sites are removed and removed sites come back.')) return;
-  resetLotConfig();
+  if (!confirm('Reset every lot size to its default and remove all sites?')) return;
+  const before = getLotConfig();
+  applyLotConfig(NO_SITES);
+  if ([...editor.network.districts.values()].some((d) => !isZoneId(d.zone))) {
+    applyLotConfig(before); // a placed site would be orphaned
+    editor.lotTypesReplaced();
+    return say('Some sites are placed on the map; delete those first', true);
+  }
   editor.lotTypesReplaced();
-  say('Lot and site sizes reset to defaults');
+  say('Lot sizes reset and sites removed');
 });
 
 const ioPage = $<HTMLElement>('#io-page');

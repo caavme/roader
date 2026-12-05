@@ -1,380 +1,252 @@
-# Roader — road network editor
+# Roader
 
-A browser-based editor for laying out road networks on a snapping grid, with city-builder
-style placement: straight and curved segments, click-to-chain, automatic junctions where
-roads meet or cross, and lane markings drawn to scale.
+Roader is a road-network editor that runs in a web browser. You lay out roads on a snapping grid
+the way a city-builder does, and the editor keeps the result consistent: roads join at
+junctions, lane markings are drawn to scale, and every placement is checked against a set of
+rules before it is allowed. Around the roads you can draw water, paint terrain, zone districts
+that fill with lots, drop in specialty buildings, and mark out named towns.
 
-## Stack
-
-The repository was empty, so this project uses **TypeScript + HTML canvas (2D)**, bundled
-with **Vite**, with unit tests in **Vitest**. It has no runtime dependencies.
+Everything is measured in metres. There is no background map and nothing is fetched from the
+internet; maps can be brought in from OpenStreetMap files and taken back out again.
 
 ## Running it
 
-Requires Node 18+.
+Open **`roader.html`** in any modern browser. It is a single self-contained file, so there is
+nothing to install and no server or network connection is needed.
 
-```bash
-npm install
-```
+Your work is saved in the browser automatically and restored the next time you open the page:
+the map, the editor settings, the chosen tools and types, any imported OpenStreetMap source and
+any lot or site sizes you changed. To keep a map as a file, or move it to another computer, use
+the Import / Export page (below).
 
-```bash
-npm run dev
-```
+## The screen
 
-Open the URL Vite prints (default http://localhost:5173).
+- **Map** (the large central area): where you draw. Right- or middle-drag, or Space + drag, pans; the
+  mouse wheel zooms around the cursor.
+- **Sidebar**: the tools, the road, terrain, district and site pickers, the Undo / Redo / Clear buttons (at the top) and,
+  when a road is selected, a panel describing it. Every sidebar section starts collapsed; click
+  a heading to open it. Which sections you open is remembered.
+- **Header links** at the top of the sidebar switch between three views: **Editor** (the map),
+  **Grid settings** and **Import / Export**. The two pages replace the map until you go back;
+  they are reached through the address (`#/settings` and `#/import-export`).
 
-Other scripts:
-
-| Command             | What it does                              |
-| ------------------- | ----------------------------------------- |
-| `npm test`          | Run the model unit tests once             |
-| `npm run test:watch`| Re-run the tests on change                |
-| `npm run typecheck` | Type-check everything (`tsc --noEmit`)    |
-| `npm run build`     | Type-check and build a static site to `dist/` |
-
-## Using the editor
-
-### Tools
-
-| Key | Tool         | How it works |
-| --- | ------------ | ------------ |
-| `1` | **Select**   | Click a road to select it. Drag its round handle to bend it (drag the handle back to the middle to straighten). |
-| `2` | **Straight** | Click a start point, then click again to place. Each placed segment's end becomes the next segment's start (chaining). |
-| `3` | **Curve**    | Click a start point, then either **click** the end point and move the mouse to bend the curve (click again to place), or **press on the end point and drag** to set the curvature and release to place. Chaining works the same as straight roads. |
-| `4` | **Bulldoze** | Click a road, lake or waterway to delete it. |
-| `5` | **Cul-de-sac** | Click where the dead-end road starts (on a road to join it), then click the turnaround's centre. Places a straight road of the selected two-way type ending in a round turnaround: a ring of 6 curved road segments around a central island. The ring's centreline radius is the largest of 14 m, 1.3 × the road width and 1.25 × the type's minimum curve radius (14 m for a 2-lane road, 22 m for 4-lane, 25 m for rural). It's checked like any road (clearance, junctions, curve radius) and is one undo step. Ring segments are ordinary roads flagged `turnaround`. |
-| `8` | **Bridge** | Click one abutment, then the other. Places a single road of the selected type (any road type) raised over whatever lies between: water, or other roads. A bridge must cross water or at least one road, both ends must be on land and clear of the road they cross, and the usual road rules apply (length, curve radius). The roads it crosses get **no junction** (the crossing is grade-separated, so they stay unconnected there), roads drawn later cross it the same way, and snapping never lands mid-span. Drawn on top with railings and a shadow. A bridge is a normal road flagged `bridge` (see `src/model/bridge.ts`), so it saves, undoes and merges like one. |
-| `6` | **Lake** | Click to outline an area point by point (snaps to the grid when snapping is on). Click the first point, double-click or press **Enter** to close it. A lake must have 3+ points, at least 16 m² and an outline that doesn't cross itself. |
-| `7` | **Waterway** | Click to draw a river, stream or canal as a line. Double-click or press **Enter** to finish. It uses the **Waterway width** setting (default 8 m, 1–200 m) and must be at least 4 m long. |
-
-While drawing water, **Backspace** removes the last point and **Esc** cancels. Lakes and waterways
-are drawn under the roads, so a plain road may still cross them (no check); use the **Bridge** tool for an explicit, raised crossing. With
-**Select**, click one to select it and press **Del** to delete it. Water is saved in the plan file
-and autosave with the roads and is part of undo. **Merge…** adds water that only the other copy has.
-
-| Key | Tool | What it does |
-| --- | --- | --- |
-| `D` | **District** | Click to outline an area point by point and close it like a lake (first point, double-click or **Enter**). It gets the lot type picked under **Districts**. Minimum 100 m², no crossed outline. |
-| `K` | **Lots** | Point at one side of a road: the lots that side would get are previewed (with the first lot's frontage and depth written on it, and a "26 m frontage × 32 m deep · 6 lots" label). Click to add them. One click lines that side of the street **from junction to junction**: the run carries on through plain bends (nodes joining just two roads) and stops at junctions and dead ends. Uses the lot type picked under **Districts**. |
-| `9` | **Brush** | Click or drag to paint the selected terrain onto grid cells. Only the cells the stroke passes through are painted (no gaps, however fast you drag). One stroke is one undo step; **Esc** while dragging undoes it. |
-| `0` | **Bucket** | Click to fill the 4-connected region of cells with the same terrain as the clicked cell (diagonal neighbours don't count). Bare ground counts as a terrain; because it is unbounded, a bare-ground fill stays within the plan's extent (roads, water and painted terrain, plus 8 cells). A fill that would change more than 250,000 cells is refused. Roads and water don't stop a fill. |
-
-**Terrain** (sidebar): Trees, Farm land, Grass, Sand, or Erase (back to bare ground). The Brush and
-Bucket share the selected terrain. Terrain cells are the grid squares; the cell size is set to the
-grid size when the first cell is painted and stays fixed, so changing the grid later doesn't move
-painted terrain. Terrain draws under water and roads, is saved (run-length encoded) in the plan file
-and autosave, is part of undo, and exports to PNG/SVG. **Merge…** adds cells only the other copy
-painted; cells painted in both keep this map's terrain. See `src/model/terrain.ts`.
-
-### Districts and lots
-
-A district is an outlined area with a lot type. Lots are laid out along the roads inside it:
-
-| Lot type | Frontage × depth |
-| --- | --- |
-| Residential (houses) | 18 × 33 m |
-| Rural | 64 × 64 m |
-| Business | 26 × 32 m |
-| Apartments | 32 × 40 m |
-
-Along each side of every road, lots are placed edge to edge (centred on the road's usable length),
-their fronts 1.5 m back from the road edge and clear of junctions. A lot takes the type of the
-district its centre is in and must lie entirely inside that district. Lots that would overlap a
-road, water or an earlier lot are dropped; longer roads are laid out first, so main streets get
-regular lots and corners resolve cleanly. Highways and bridges get no lots. Lots aren't stored:
-they're recalculated whenever roads, water or districts change (about 0.3 s for an 11 km map with
-37,000 lots), so they always follow the roads.
-
-Map units are metres (road widths, grid and lot sizes all use them), so lot outlines are to scale
-with the roads. To see how big a lot type is before drawing a district, use the **Lots** tool (`K`):
-it previews and dimensions the lots along any road side, and while drawing a district the size label
-also shows the lot size. A Lots-tool click adds a narrow district along that side of each road in
-the run, just deep enough for the lots (from the lot fronts to the lot depth, between the
-junctions), so its lots behave like any other district's: select it to rezone or delete it, and it
-saves, undoes and merges the same way. Re-picking a side that already has those lots adds nothing;
-picking it with another lot type replaces them.
-
-#### Specialty sites
-
-The **Sites** sidebar section places one specialty building's lot at a time, sized to its lot in
-the game. Pick a site (this switches to the **Lots** tool), point at one side of a road and click:
-the site is centred on the pointer along the road (slid in to stay clear of junctions) with its
-front on the lot line like any lot. It's stored as a district exactly one site wide, so it selects,
-deletes, saves, undoes and merges like other districts.
-
-| Site | Frontage × depth | Site | Frontage × depth |
-| --- | --- | --- | --- |
-| Headend | 131 × 51 m | Town hall | 40 × 35 m |
-| Cable yard | 46 × 32 m | Mall | 60 × 50 m |
-| Warehouse (Central Cable Supply) | 150 × 69 m | School | 70 × 70 m |
-| Power company | 84 × 56 m | Church | 30 × 35 m |
-| Office tower | 123 × 61 m | Park | 60 × 60 m |
-| Bank | 60 × 50 m (estimate) | Fire station | 30 × 30 m |
-| Luxury apartments (Ashford) | 46 × 47 m | Hospital | 50 × 45 m |
-
-Sites are laid out before zone lots: lots already on that stretch of road give way and fill in
-around the site, but a site won't go over a road, water or another site. A site needs its full
-frontage on a single road between junctions (it doesn't wrap round bends between separate roads).
-Drawing a district with a site type also works: each road side it fronts gets as many sites as fit,
-centred in the stretch it covers.
-
-**Where the sizes come from.** The game's extractor (`Sim/extract/Extract.cpp` in the game repo) is
-the source of truth for these and for the residential, business and apartment lot sizes.
-`npm run sync-footprints` reads it (default `../thecableguy-v2/Sim/extract/Extract.cpp`; pass a path
-or set `TCG_EXTRACT`) and rewrites `src/config/footprints.generated.ts`; don't edit that file by
-hand. `tests/footprints.test.ts` fails if the generated file and Extract.cpp disagree (it skips that
-check when Extract.cpp isn't there). Extract.cpp marks the bank's size as a placeholder, and the
-app shows it as an estimate. Rural lots stay roader's 64 × 64 m rather than the extractor's
-standard 36 × 50 m.
-
-**Show districts** (sidebar, on by default) hides or shows the district areas; hidden districts can't be picked, and their lots are still controlled by **Show lot outlines**. Both are remembered in the autosaved settings.
-
-Lot outlines are drawn along the roads in the lot type's colour (**Show lot outlines**, `L`), and
-the sidebar shows the district and lot counts. With **Select**, click a district to select it, then
-**drag** it to move it (it keeps its shape and follows the cursor; with snapping on its first corner lands on the grid; **Esc** mid-drag puts it back; one undo step), pick a lot type to rezone it or press **Del** to delete it; **Bulldoze** also removes districts.
-Districts are saved in the plan file and autosave, are part of undo, and **Merge…** adds districts
-only the other copy has. See `src/model/districts.ts`.
-
-- **Esc** or **right-click** steps out of the current placement (first the bend, then the chain).
-- **Right- or middle-drag** (or Space + drag) pans; the **mouse wheel** zooms around the cursor.
-- **Ctrl+Z / Ctrl+Y** (or Ctrl+Shift+Z) undo and redo.
+## How roads work
 
 ### Road types
 
-Pick a type in the sidebar (or press `T` to cycle) before placing. With the Select tool and a
-road selected, picking a type (or using the *Type* dropdown in the *Selected road* panel)
-changes that road's type. The panel also shows length, shape, lanes, width and speed limit,
-and has **Flip direction** (`F`, one-way roads), **Straighten**, and **Delete** (`Del`).
+A road type fixes everything about how a road looks and behaves: its number of lanes, whether it
+is two-way or one-way, lane and total width, speed limit, the tightest curve it may take, and
+its colour. The built-in types are:
 
-Built-in types: 2-lane two-way, a narrower, faster **rural** road (8 m, 80 km/h, min radius 20 m), a 5 m, 20 km/h **alley** (derived from rural; OSM `highway=service` + `service=alley`),
-4-lane two-way, one-way (2 lanes), and a 3-lane one-way highway.
+| Type | Lanes | Direction | Width | Speed |
+| --- | --- | --- | --- | --- |
+| 2-Lane Road | 2 | two-way | 10 m | 50 km/h |
+| 4-Lane Road | 4 | two-way | 17 m | 60 km/h |
+| Rural Road | 2 | two-way | 8 m | 80 km/h |
+| Alley | 2 | two-way | 5 m | 20 km/h |
+| One-Way Road | 2 | one-way | 10 m | 50 km/h |
+| Highway (one-way) | 3 | one-way | 16 m | 100 km/h |
 
-**Replacing a road:** select it and pick another type (or press the type card while a road is
-selected). The road keeps its nodes, junctions and shape; the swap is checked against the new
-type's rules (min curve radius, clearance from neighbours) and refused with a message if it
-would break them. It is one undo step.
+Pick a type before drawing (or press `T` to cycle). With a road selected, picking another type
+changes that road in place. The change keeps its nodes, junctions and shape, is checked against
+the new type's rules and is refused with a message if it would break them.
 
-### Grid and snapping
+### Drawing
 
-- **Grid size** (metres) sets both the visible grid and the snapping step. It defaults to 8 m.
-- **Snap to grid** (`G`) turns grid snapping on or off for endpoints and curve control points.
-- **Show grid** (`H`) hides or shows the grid.
+Roads are made of **nodes** (points) joined by **segments**, each either straight or a curve
+with one bend. Segments that share a node are connected. The direction from a segment's start to
+its end is the travel direction of one-way roads.
 
-Endpoints snap in this order:
+- **Straight** (`2`): click a start, then click to place. Each placed segment's end becomes the
+  next one's start, so you can chain a whole road.
+- **Curve** (`3`): the same, but after the start you either click the end and move the mouse to
+  bend the curve before clicking again, or press on the end point and drag to set the bend.
+- **Cul-de-sac** (`5`): click where a dead-end road starts, then where its round turnaround is
+  centred. It places a straight road of the selected two-way type ending in a ring of curved
+  segments around an island.
+- **Bridge** (`8`): click one abutment, then the other. It places a single road raised over
+  whatever lies between, which must be water or at least one road. The roads it crosses get no
+  junction there.
+- **Select** (`1`): click a road to select it; drag its round handle to bend it, drag any node to
+  move it (the roads attached follow), and use the panel to rename it, change its type, flip a
+  one-way road (`F`), straighten it or delete it (`Del`).
+- **Bulldoze** (`4`): click a road, lake, waterway, district or town to delete it.
 
-1. **Existing nodes** (road ends and intersections). The pick radius grows with the width of the roads at that node.
-2. **Existing roads.** Starting or ending on the middle of a road splits it into a T-junction. If the road passes through a grid point near the cursor, the split uses that grid point.
-3. **The grid** (when snapping is on).
-4. **The raw cursor position.**
+`Esc` or a right-click steps out of the current placement. `Ctrl+Z` / `Ctrl+Y` undo and redo
+(also the Undo and Redo buttons in the Network section, which also has a Clear button and a
+summary of the network).
 
-The cursor marker shows which snap applies: a ring for a node, a diamond for a road, a cross
-for the grid, or a dot for a free point.
+### Snapping
 
-### One-way pairs
+Endpoints snap, in priority order, to an existing **node**, to an existing **road** (ending on
+the middle of a road splits it and makes a T-junction), to the **grid**, or fall back to the raw
+cursor position. The cursor marker shows which one applies: a ring for a node, a diamond for a road,
+a cross for the grid or a dot for a free point. `G` turns grid snapping on and off and `H` shows or
+hides the grid.
 
-Placing a **one-way road or highway** also places a parallel road of the same type running the
-opposite way (a dual carriageway). The twin sits on the left of your direction of travel, so
-traffic keeps to the right on both roads, with the **Parallel gap** (default 2 m, minimum 0) of clear space between the paved
-edges. It follows curves, and when you chain segments the twins join, with a mitred corner on
-straight turns. If the twin can't be placed the preview turns red ("Parallel road: ..."). Changing the **Parallel gap** box moves every existing parallel road to the new offset (one undo step), and is refused, with the box turning red, if the value is below 0 or the moved roads would hit another road. **Add parallel road** in the *Selected road* panel adds one beside any existing road using the same gap. Turn
-this off with **Place parallel pair for one-ways**; two-way roads are never paired.
+### Preview and placement rules
 
-**Add outer roads to highways** (off by default) also places a 2-Lane Road along each side of a
-highway, running the same way and the same length, outside the opposite carriageway when the pair
-is on. The clear space between the highway's edge and the outer road's edge is `OUTER_ROAD_GAP`
-(10 m) in `src/model/placement.ts`. Outer roads are ordinary roads: they get
-junctions with roads they cross, an end that lands on an existing road or node joins it, and when
-you chain highway segments they join the previous outer roads (mitred at straight corners).
-Otherwise they end free. If an outer road can't be placed the preview turns red ("Outer road: ...").
-
-### Live preview and placement rules
-
-While you place a road, a preview shows its true width and markings. It is tinted **blue**
-when the placement is valid and **red** when it isn't, and a label gives the length, the
-curve radius and the reason a placement is rejected. White rings mark the junctions the road
-will create.
-
-A placement is rejected when:
+While you place a road a preview shows its true width and markings. It is blue when the
+placement is valid and red when it is not, and a label gives its length, curve radius and the
+reason for any rejection. White rings mark the junctions the road would create. A placement is
+rejected when:
 
 - it is shorter than 4 m;
-- a curve is tighter than the road type's `minRadius`;
-- two roads would meet at a junction at less than 20°;
-- a junction would sit less than 4 m from another junction or road end;
-- it runs too close to a road it doesn't connect to (two roughly parallel one-way roads are the exception: hand-drawn one-ways may sit as close as 4 m centre to centre, `minParallelSpacing`).
+- a curve is tighter than the road type allows;
+- it would meet another road at less than 20°;
+- a junction would sit too close to another junction or to the end of a road;
+- it runs too close to a road it does not connect to (two roughly parallel one-way roads may sit
+  closer, down to 4 m between centrelines).
 
-Crossing an existing road creates an intersection automatically, and both roads are split
-there. Deleting a crossing road heals the split road back into one segment when the halves
-are straight, collinear, and the same type.
+Crossing an existing road creates an intersection automatically and splits both roads there.
+Deleting a crossing road heals the split road back into one segment when the halves are
+straight, in line and of the same type.
 
-The network is saved to `localStorage` automatically and restored on reload.
+Internally a placement happens in two steps: the editor first *plans* it without changing
+anything (this is what drives the preview on every mouse move), and only if the plan is valid is
+it *applied* to the network.
 
-### Saving, opening and exporting
+### One-way pairs and outer roads
 
-The **Plan file** section of the **Import / Export** page (`#/import-export`, linked from the sidebar header) handles files:
+Placing a one-way road or highway also places a parallel road running the opposite way, on the
+left of your direction of travel so traffic keeps right on both. The clear space between them is
+the **parallel gap** (default 2 m). The twin follows curves and joins up as you chain segments.
+Changing the gap moves every existing parallel road (one undo step) and is refused if the moved
+roads would not fit. **Add parallel road** in the selected-road panel adds a twin beside any
+road. The gap and the pairing switch are on the Grid settings page.
+
+**Add outer roads to highways** (off by default) also places a 2-Lane Road along each side of a
+highway, 10 m clear of its edge. They are ordinary roads.
+
+## Water and terrain
+
+- **Lake** (`6`): click points around an area and close it by clicking the first point,
+  double-clicking, or pressing `Enter`. A lake needs at least 3 points, 16 m² of area and an
+  outline that does not cross itself.
+- **Waterway** (`7`): click along a river or canal and finish with double-click or `Enter`. It
+  uses the waterway width setting (1–200 m, default 8 m) and must be at least 4 m long.
+- While drawing either, `Backspace` removes the last point and `Esc` cancels.
+- **Terrain** has four kinds: Trees, Farm land, Grass and Sand, plus Erase (back to bare ground).
+  **Brush** (`9`) paints the grid cells a stroke passes through; **Bucket** (`0`) fills the
+  connected region of same-terrain cells you click (refused if it would change more than 250,000
+  cells). A terrain cell is one grid square at the grid size when the first cell was painted, so
+  changing the grid afterwards does not move painted terrain.
+
+Water and terrain draw underneath the roads. A plain road may cross water with no check; use a
+bridge for an explicit raised crossing.
+
+## Districts, lots and sites
+
+A **district** (`D`) is an outlined area with a lot type, drawn like a lake (at least 100 m², no
+crossed outline). The lot type is chosen in the **Districts** list: Residential (houses),
+Rural, Business or Apartments, each with a frontage along the road and a depth back from it.
+
+**Lots are never stored.** They are worked out from the roads and districts every time either
+changes. Along each side of every road inside a district, lots are laid edge to edge with their
+fronts 1.5 m back from the road's edge and clear of junctions. A lot belongs to the district its
+centre is in and must lie wholly inside it; lots that would overlap a road, water or an earlier
+lot are dropped. Highways and bridges get no lots.
+
+The **Lots** tool (`K`) is the quick way to line a street. Point at one side of a road: the lots
+that side would get are previewed with their size. One click lines that side from junction to
+junction, carrying on through plain bends. It does this by adding a narrow district along the
+road, which then behaves like any other district. `L` shows or hides lot outlines.
+
+**Sites** are single specialty buildings, each with its own footprint. There are none to start
+with: you add them, with a name and a size, on the Grid settings page. Once a site exists, pick it, point at a road side and click: the site is centred where you point (slid along the
+road to stay clear of junctions) and stored as a district exactly one site wide. Sites are laid
+out before ordinary lots, so lots give way to them, but a site will not go over a road, water or
+another site.
+
+With **Select**, click a district to select it, then drag it to move it, pick another lot type to
+rezone it, or press `Del` to delete it.
+
+## Towns
+
+A **town** (`W`) is a named territory: draw a closed outline (at least 400 m²) and it is
+given a border, a tint and a name ("Town 1", "Town 2", and so on). Towns are only for marking
+out the map. They are independent of districts and have no effect on lots. Bulldoze removes one.
+
+## Grid settings page
+
+The Grid settings page edits the editor's settings in one place; changes apply
+immediately and are saved:
+
+- **Grid:** grid size, parallel gap, waterway width, snap to grid, show grid, one-way pairs,
+  and outer roads for highways.
+- **Map layers:** show towns, districts and lot outlines.
+- **Lot size:** the frontage and depth of each lot type.
+- **Sites:** the size of every site, with buttons to remove a site and a form to add a new one.
+  A site cannot be removed while it is placed on the map. A reset button restores the default lot
+  sizes and removes all sites (refused while any site is placed on the map).
+
+Resizing a lot type changes the lots laid out in districts. Strips already placed with the Lots
+tool keep the depth they were placed with.
+
+## Import / Export page
+
+**OpenStreetMap.** Import a `.osm` file (OSM XML) or an Overpass JSON file, or load the bundled
+sample town. Only drivable `highway=*` ways are imported; footways, cycleways, paths, buildings
+and relations are skipped. Every node on a way becomes a node and every consecutive pair a
+straight segment, projected to metres around the centre of the data. A road's type is chosen
+from its tags: oneways become One-Way Road (or Highway for motorways, trunks and ways with 3+
+lanes), roads with 4+ lanes or untagged motorway, trunk or primary roads become 4-Lane, a
+two-way `service=alley` becomes Alley, and the rest become 2-Lane.
+
+Imported roads are ordinary roads in the same map, so you edit them with the normal tools. The
+original data is kept separately and never changes, which allows:
+
+- a running summary of what you have changed (ways changed, new or deleted; nodes moved, new or
+  deleted);
+- **Reset to OSM**, which discards every edit (undoable);
+- **Export .osm**, which writes the edited roads as OSM XML in JOSM's editing format: unchanged
+  elements keep their ids, edited ones are marked `modify`, new ones get negative ids and
+  `create`, and removed ones are listed as `delete`. Only roads are exported, and the file is
+  meant for review in JOSM, not for uploading untouched.
+
+**Plan file.** The plan's *Name* is used in file names.
 
 | Button | Shortcut | What it does |
 | --- | --- | --- |
-| **Save** | Ctrl+S | Downloads the plan as `<name>.roader.json`: every node and road (type, geometry, parallel-road links) plus the grid size and parallel gap. |
-| **Open…** | Ctrl+O | Loads a `.roader.json` plan (or a bare network JSON) and fits the view to it. Undo brings back what you had before. Bad or unreadable files are refused with a message, and roads of an unknown type are skipped with a warning. |
-| **Export PNG** | Ctrl+E | Renders the whole plan to scale as `<name>.png`, with up to 6 px per metre and at most 4096 px on the long side. Includes the grid if it is shown. |
+| Save | Ctrl+S | Downloads `<name>.roader.json`: roads, water, terrain, districts, towns, any OSM source, and the grid size and parallel gap. |
+| Open… | Ctrl+O | Loads a saved plan and fits the view to it. Undo brings back what you had. Unreadable files are refused with a message; roads of an unknown type are skipped with a warning. |
+| Merge… | | Combines another copy of the same map into this one (below). |
+| Export PNG | Ctrl+E | Renders the whole plan to scale as `<name>.png`. If the browser blocks image export, a scalable `.svg` is saved instead. |
 
-**Name** sets the plan name stored in the file and used for the file names. The file format is
-defined and validated in [`src/model/planFile.ts`](src/model/planFile.ts).
+The towns, districts and lots checkboxes under the buttons choose what the export draws.
 
 ### Merging two copies of a map
 
-When two people edit copies of the same map, **Merge…** (Plan file section) imports the other
-person's `.roader.json` into the current map instead of replacing it:
+When two people edit copies of one map, **Merge…** brings the other copy's changes in without
+replacing yours. Every road and junction carries a stable identity and a short version history,
+so the editor can tell who changed what:
 
-- Roads are matched by a stable `uid` that every road and junction carries in the file.
-- Roads only in their copy are **added**; roads only in yours are **kept**.
-- A road only they changed is **updated**, and a road only they deleted is **removed**.
-- Junctions only they moved are moved.
-- **Conflict rule:** if both copies changed (or one changed and the other deleted) the same road
-  or moved the same junction, **your current map's version is kept**. Each conflict is listed under
-  the Plan file buttons.
+- roads only in their copy are added; roads only in yours are kept;
+- a road only they changed is updated, and one only they deleted is removed;
+- if **both** changed (or one changed and one deleted) the same road, or moved the same
+  junction, **your map's version is kept** and the conflict is listed under the Plan file
+  buttons.
 
-Merge is one undo step, and merging the same file twice changes nothing.
+Merging is one undo step, and merging the same file twice changes nothing. Roads added in both
+copies are not compared with each other, so they can overlap; a road split by a new crossing
+gets new identities for its halves. Water, districts and painted terrain cells only the other copy has
+are added too; towns are not merged.
 
-**How it tells who changed what:** each road stores a content `version` and a short `history` of
-earlier versions, recorded when the map is saved. Deleted roads leave a small tombstone in the
-file. Files saved before this feature get ids from their internal road ids, so two copies of the
-same old file still match.
+## How the parts fit together
 
-**Limits:**
-- A road split by a new crossing gets new ids for its halves. If the other copy changed that road
-  meanwhile, it shows up as a deleted-vs-changed conflict.
-- Roads added in both copies are not checked against each other, so they can overlap.
-- The logic is in [`src/model/merge.ts`](src/model/merge.ts).
-
-### OpenStreetMap import and editing
-
-The editor itself is the map view: imported roads go into the same canvas and data model as roads
-you draw. There is no background map, and nothing is fetched from the internet.
-
-- **Import OSM…** reads a `.osm` file (OSM XML, as saved by JOSM or the osm.org *Export* button)
-  or an Overpass JSON file (`[out:json]`, either nodes plus ways, or `out geom`).
-- **Load sample** loads the bundled made-up town in `public/samples/sample-town.osm`.
-
-Only drivable `highway=*` ways are imported. Footways, cycleways, paths, buildings and relations
-are skipped. Every OSM node on a road becomes a node, and every pair of consecutive nodes becomes
-a straight segment, so the geometry matches the source exactly. Coordinates are projected to
-metres around the centre of the data.
-
-Road types are chosen from the tags. Roads that are `oneway` (including `-1`, motorways and
-roundabouts) become **One-Way Road**, or **Highway** if they are a motorway or trunk or have 3+
-lanes. Two-way roads with 4+ lanes, or untagged motorway, trunk or primary roads, become
-**4-Lane Road**. Everything else becomes **2-Lane Road**. Names come from `name`.
-
-Editing uses the normal tools:
-
-- **Select** a road to see its name, type and the original OSM tags. With *Edit whole OSM way*
-  on (the default), name and type edits apply to every segment of that OSM way, and the whole way
-  is highlighted.
-- **Drag any node** with the Select tool to move it; the attached roads follow. It snaps to the grid
-  when snapping is on. Esc during the drag puts it back.
-- **Draw** new roads that connect to imported ones (they snap to nodes and split ways), or
-  **delete** segments with Del or Bulldoze.
-
-The imported data is kept separately and never changes; edits only touch the working network.
-That means you can:
-
-- see the changes so far in the OpenStreetMap section (ways changed, new or deleted; nodes moved,
-  new or deleted);
-- use **Reset to OSM** to discard every edit (undoable);
-- use **Export .osm** to download the edited roads as OSM XML in JOSM's editing format. Unchanged
-  elements keep their ids and versions. Edited ones carry `action="modify"`. New roads and nodes
-  get negative ids and `action="create"`. Deleted roads and nodes are listed with
-  `action="delete"`. A way that was partly renamed or retyped is split into separate ways, curved
-  roads are written as extra nodes, and original tags such as `maxspeed` and `ref` are kept.
-
-The OSM source is saved with the plan (autosave and **Save**) and comes back with **Open…**.
-
-Limits:
-
-- Only roads are exported (no other OSM objects).
-- Lane counts follow the road type rather than the `lanes` tag.
-- Large extracts (tens of thousands of segments) will be slow to edit.
-- The `.osm` export is meant for review in JOSM, not for uploading untouched.
-
-## Adding a road type
-
-All road types are defined in [`src/config/roadTypes.ts`](src/config/roadTypes.ts). Append
-an entry:
-
-```ts
-{
-  id: 'avenue-6',          // stable id stored in saved networks
-  name: '6-Lane Avenue',
-  lanes: 6,
-  direction: 'two-way',    // or 'one-way'
-  laneWidth: 3.5,          // m
-  width: 24,               // m, total paved width (>= lanes * laneWidth)
-  speedLimit: 70,          // km/h
-  minRadius: 25,           // m, tightest allowed curve
-  centerLine: 'double',    // optional: 'dashed' | 'double'
-  color: '#44464d',
-}
-```
-
-The toolbar, lane layout, markings, arrows, snapping radii and validation all derive from
-these fields. A unit test checks that every configured type is consistent.
-
-## Architecture
-
-```
-src/
-  config/roadTypes.ts   road type definitions (the only place they live)
-  model/                pure data model, no DOM, fully unit-tested
-    vec.ts              2D vector helpers
-    curve.ts            quadratic Bézier geometry: split, length, radius, intersections, offsets
-    lanes.ts            lane / marking layout derived from a road type
-    network.ts          RoadNetwork graph: nodes, edges, split, heal, components, JSON
-    snapping.ts         node > road > grid > free snapping
-    placement.ts        planSegment / applyPlan: junction detection and validation
-    parallel.ts         parallel roads: add beside a road, re-offset on gap change
-    planFile.ts         .roader.json save format and validation
-    osm.ts              OSM XML / Overpass parsing, projection, import, diff-aware .osm export
-  render/               canvas rendering (reads the model, never mutates it)
-    camera.ts           pan / zoom, world <-> screen
-    renderer.ts         grid, roads, markings, arrows, preview, overlays
-  editor/editor.ts      tool state machine: pointer input -> model operations
-  main.ts               DOM wiring: sidebar, canvas events, keyboard, persistence
-tests/                  Vitest unit tests for the model
-```
-
-### Data model
-
-- A **node** is a point in world space (metres, y pointing down).
-- An **edge** connects a `start` node to an `end` node and holds a `typeId` and a
-  `geometry`: either `{ kind: 'straight' }` or `{ kind: 'curve', control }`, a quadratic
-  Bézier control point. The direction from start to end is the travel direction of one-way
-  roads.
-- Roads that share a node are connected. `connectedComponents()` returns the separate
-  networks.
-
-Placement goes in two steps. `planSegment` is side-effect free and runs on every mouse move to
-drive the preview. `applyPlan` commits a valid plan: it splits crossed roads, creates the
-nodes, and adds the new edges.
-
-### Tests
-
-`npm test` runs the model tests:
-
-- `tests/snapping.test.ts`: grid rounding, configurable size, the snapping toggle, node and
-  road snapping priority, grid-aligned road snapping, and control-point snapping.
-- `tests/curve.test.ts`: Bézier evaluation, arc length against the closed form, minimum
-  radius, splitting, closest point, intersections, offsets, and trimming.
-- `tests/network.test.ts`: chaining and shared endpoints forming one network, T-junctions,
-  crossings, a curve crossing a road twice, pass-through nodes, rejected placements, healing
-  after a delete, type and direction changes, reshaping, and JSON round-trips.
-- `tests/planFile.test.ts`: save/open round trip, validation of bad files, id safety, bounds, and file names.
-- `tests/osm.test.ts`: OSM XML and Overpass parsing, tag-to-type mapping, projection, junctions, `oneway=-1`, and export after node moves, renames, retypes, partial renames, deletions and new crossing roads; also reset and saving to a plan file.
-- `tests/editor-osm.test.ts`: dragging a node and undoing it, whole-way rename and retype, reset and undo, and undoing an import.
-- `tests/lanes.test.ts`: road-type consistency and the lane and marking layouts.
-
-## Single-file build
-
-`npm run bundle` builds the app and writes **`roader.html`**: one self-contained file with all code,
-styles and the sample town inlined. Share that file; recipients just open it in a browser (no
-server, install or network). Building it needs Node 18+ and `npm install`.
+- **The network** is the heart of the project: a graph of nodes and segments, plus the water,
+  terrain, districts and towns around it. It knows nothing about the screen.
+- **Placement rules** sit on top of it. They plan a change, report whether it is valid and why
+  not, and apply it (splitting crossed roads, creating nodes, adding segments).
+- **The editor** holds the current tool and selection. It turns mouse and keyboard input into
+  those plan/apply operations and into undo steps.
+- **The renderer** only reads the network and draws it, at the current pan and zoom, along with
+  the preview and labels.
+- **Derived data**, such as lots, is recalculated from the network whenever it changes rather
+  than stored.
+- **Persistence** works at two levels: an automatic save in the browser, and plan files you
+  download and open yourself. OpenStreetMap import and export, and merging, work from the same
+  network.
+- **Road types** are defined in one place. The pickers, lane layout, markings, arrows, snapping
+  radii and validation all read from those definitions, so adding a type means adding one entry
+  that lists its lanes, direction, widths, speed limit, tightest curve and colour.

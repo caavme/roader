@@ -18,6 +18,12 @@
         </nav>
       </header>
 
+      <div class="btn-row" id="history-buttons">
+        <button id="btn-undo" title="Undo (Ctrl+Z)">Undo</button>
+        <button id="btn-redo" title="Redo (Ctrl+Y)">Redo</button>
+        <button id="btn-clear" class="danger">Clear</button>
+      </div>
+
       <section>
         <h2>Tools</h2>
         <div class="tools" id="tools">
@@ -29,6 +35,17 @@
           <button data-tool="town" title="Town: outline a town's territory; each town gets a visible border and a name (W)"><span class="key">W</span>Town</button>
           <button data-tool="lots" title="Lots: point at one side of a road and click to line it with lots of the selected type, junction to junction (K)"><span class="key">K</span>Lots</button>
         </div>
+      </section>
+
+      <section>
+        <h2>Road type <span class="hint-inline">T to cycle</span></h2>
+        <div class="tools" id="road-tools">
+          <button data-tool="straight" title="Straight road (2)"><span class="key">2</span>Straight</button>
+          <button data-tool="curve" title="Curved road (3)"><span class="key">3</span>Curve</button>
+          <button data-tool="culdesac" title="Cul-de-sac: a dead-end road with a turnaround, in the selected two-way road type (5)"><span class="key">5</span>Cul-de-sac</button>
+          <button data-tool="bridge" title="Bridge: a road raised over water or another road, with no junction along its span (8)"><span class="key">8</span>Bridge</button>
+        </div>
+        <div id="road-types" class="road-types"></div>
       </section>
 
       <section>
@@ -46,50 +63,10 @@
       <section>
         <h2>Terrain <span class="hint-inline">for Brush and Bucket</span></h2>
         <div class="tools" id="terrain-tools">
-          <button data-tool="brush" title="Brush: click or drag to paint the selected terrain onto grid cells (9)"><span class="key">9</span>Brush</button>
+          <button data-tool="brush" title="Brush: click or drag to paint the selected terrain onto terrain cells (9)"><span class="key">9</span>Brush</button>
           <button data-tool="bucket" title="Bucket: fill the connected area of matching cells with the selected terrain (0)"><span class="key">0</span>Bucket</button>
         </div>
         <div id="terrain-types" class="road-types"></div>
-      </section>
-
-      <section>
-        <h2>Road type <span class="hint-inline">T to cycle</span></h2>
-        <div class="tools" id="road-tools">
-          <button data-tool="straight" title="Straight road (2)"><span class="key">2</span>Straight</button>
-          <button data-tool="curve" title="Curved road (3)"><span class="key">3</span>Curve</button>
-          <button data-tool="culdesac" title="Cul-de-sac: a dead-end road with a turnaround, in the selected two-way road type (5)"><span class="key">5</span>Cul-de-sac</button>
-          <button data-tool="bridge" title="Bridge: a road raised over water or another road, with no junction along its span (8)"><span class="key">8</span>Bridge</button>
-        </div>
-        <div id="road-types" class="road-types"></div>
-      </section>
-
-      <section>
-        <h2>Grid</h2>
-        <label class="row">
-          <span>Grid size</span>
-          <span class="grid-size">
-            <input id="grid-size" type="number" min="1" max="64" step="1" value="8" />
-            <span class="unit">m</span>
-          </span>
-        </label>
-        <label class="row" title="Clear space between a road and its parallel road (edge to edge). Changing it moves existing parallel roads. Minimum 0.">
-          <span>Parallel gap</span>
-          <span class="grid-size">
-            <input id="gap-input" type="number" min="0" max="40" step="0.5" value="2" />
-            <span class="unit">m</span>
-          </span>
-        </label>
-        <label class="row" title="Width of new waterways (1–200 m)">
-          <span>Waterway width</span>
-          <span class="grid-size">
-            <input id="waterway-width" type="number" min="1" max="200" step="1" value="8" />
-            <span class="unit">m</span>
-          </span>
-        </label>
-        <label class="row toggle" title="Placing a one-way road or highway also places a parallel road running the opposite way"><input id="pair-toggle" type="checkbox" checked /> <span>Place parallel pair for one-ways</span></label>
-        <label class="row toggle" title="Placing a highway also places a 2-lane outer road along each side"><input id="outer-toggle" type="checkbox" /> <span>Add outer roads to highways</span></label>
-        <label class="row toggle"><input id="snap-toggle" type="checkbox" checked /> <span>Snap to grid <span class="key">G</span></span></label>
-        <label class="row toggle"><input id="grid-toggle" type="checkbox" checked /> <span>Show grid <span class="key">H</span></span></label>
       </section>
 
       <section id="selection" hidden>
@@ -120,11 +97,6 @@
 
       <section>
         <h2>Network</h2>
-        <div class="btn-row">
-          <button id="btn-undo" title="Undo (Ctrl+Z)">Undo</button>
-          <button id="btn-redo" title="Redo (Ctrl+Y)">Redo</button>
-          <button id="btn-clear" class="danger">Clear</button>
-        </div>
         <div id="stats" class="stats"></div>
       </section>
 
@@ -149,20 +121,20 @@
 
         <section class="settings-card">
           <h2>Grid</h2>
-        <label class="row" title="Spacing of the snap grid and terrain cells">
+        <label class="row" title="Spacing of the snap grid">
           <span>Grid size</span>
-          <span class="grid-size"><input id="s-grid-size" type="number" min="1" max="64" step="1" /><span class="unit">m</span></span>
+          <span class="num-field"><input id="s-grid-size" type="number" min="1" max="64" step="1" /><span class="unit">m</span></span>
         </label>
         <label class="row" title="Clear space between a road and its parallel road (edge to edge). Changing it moves existing parallel roads.">
           <span>Parallel gap</span>
-          <span class="grid-size"><input id="s-gap" type="number" min="0" max="40" step="0.5" /><span class="unit">m</span></span>
+          <span class="num-field"><input id="s-gap" type="number" min="0" max="40" step="0.5" /><span class="unit">m</span></span>
         </label>
         <label class="row" title="Width of new waterways (1–200 m)">
           <span>Waterway width</span>
-          <span class="grid-size"><input id="s-waterway" type="number" min="1" max="200" step="1" /><span class="unit">m</span></span>
+          <span class="num-field"><input id="s-waterway" type="number" min="1" max="200" step="1" /><span class="unit">m</span></span>
         </label>
-        <label class="row toggle"><input id="s-snap" type="checkbox" /> <span>Snap to grid</span></label>
-        <label class="row toggle"><input id="s-grid" type="checkbox" /> <span>Show grid</span></label>
+        <label class="row toggle"><input id="s-snap" type="checkbox" /> <span>Snap to grid <span class="key">G</span></span></label>
+        <label class="row toggle"><input id="s-grid" type="checkbox" /> <span>Show grid <span class="key">H</span></span></label>
         <label class="row toggle" title="Placing a one-way road or highway also places a parallel road running the opposite way"><input id="s-pair" type="checkbox" /> <span>Place parallel pair for one-ways</span></label>
         <label class="row toggle" title="Placing a highway also places a 2-lane outer road along each side"><input id="s-outer" type="checkbox" /> <span>Add outer roads to highways</span></label>
         </section>
@@ -185,11 +157,11 @@
           <div id="s-site-rows" class="size-table"></div>
           <form id="s-site-add" class="site-add" autocomplete="off">
             <input id="s-site-name" type="text" maxlength="60" placeholder="New site name" aria-label="New site name" />
-            <span class="grid-size"><input id="s-site-frontage" type="number" min="1" max="400" step="1" value="40" aria-label="New site frontage" /><span class="unit">×</span><input id="s-site-depth" type="number" min="1" max="400" step="1" value="40" aria-label="New site depth" /><span class="unit">m</span></span>
+            <span class="num-field"><input id="s-site-frontage" type="number" min="1" max="400" step="1" value="40" aria-label="New site frontage" /><span class="unit">×</span><input id="s-site-depth" type="number" min="1" max="400" step="1" value="40" aria-label="New site depth" /><span class="unit">m</span></span>
             <button type="submit">Add site</button>
           </form>
           <div id="s-message" class="note" role="status"></div>
-          <button id="s-reset-lots" type="button">Reset lot and site sizes to defaults</button>
+          <button id="s-reset-lots" type="button">Reset lot sizes and remove all sites</button>
         </section>
       </div>
     </div>
