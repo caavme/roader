@@ -1,5 +1,7 @@
 # Roader
 
+![Roader promo: drawing roads, road types and the editor](docs/roader-promo.gif)
+
 Roader is a road-network editor that runs in a web browser. You lay out roads on a snapping grid
 the way a city-builder does, and the editor keeps the result consistent: roads join at
 junctions, lane markings are drawn to scale, and every placement is checked against a set of
